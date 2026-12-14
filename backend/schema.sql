@@ -10,5 +10,6 @@ create table if not exists public.notes (
 );
 
 -- There are deliberately no anon or authenticated access policies.
--- Only the backend's service role key can access this table through Supabase.
+-- The backend secret key uses service_role, which needs table privileges.
 alter table public.notes enable row level security;
+grant select, insert, update, delete on table public.notes to service_role;

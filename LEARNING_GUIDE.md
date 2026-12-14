@@ -12,7 +12,7 @@ You need Node.js 20.9 or newer, Python 3.11 or newer, and a Supabase project. Th
    Copy-Item frontend/.env.example frontend/.env.local
    ```
 
-3. Edit `backend/.env`. Set `SUPABASE_URL` to your project URL and `SUPABASE_SERVICE_ROLE_KEY` to its service role key. Find these in your Supabase project's API settings. Keep this file private. Leave `FRONTEND_ORIGIN` as `http://localhost:3000` unless your Next.js port differs. `frontend/.env.local` only needs the public FastAPI URL.
+3. Edit `backend/.env`. Set `SUPABASE_URL` to your project URL and `SUPABASE_SECRET_KEY` to its server secret key. Find these in your Supabase project's API settings. Keep this file private. Leave `FRONTEND_ORIGIN` as `http://localhost:3000` unless your Next.js port differs. `frontend/.env.local` only needs the public FastAPI URL.
 4. In one terminal, run the API:
 
    ```powershell
@@ -65,7 +65,7 @@ Pydantic models in `backend/main.py` validate request data before the database c
 
 ## Environment and access
 
-`NEXT_PUBLIC_API_URL` in `frontend/.env.local` is visible to the browser; it contains only the API address. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` live only in `backend/.env`. Never put the service role key in a `NEXT_PUBLIC_` variable, commit it, or send it to the browser. The backend uses the service role to access Supabase; the table has row level security (RLS) enabled and no anonymous access policy.
+`NEXT_PUBLIC_API_URL` in `frontend/.env.local` is visible to the browser; it contains only the API address. `SUPABASE_URL` and `SUPABASE_SECRET_KEY` live only in `backend/.env`. Never put the server secret key in a `NEXT_PUBLIC_` variable, commit it, or send it to the browser. The backend uses the server secret key to access Supabase; the table has row level security (RLS) enabled and no anonymous access policy.
 
 CORS in `backend/main.py` lets a page served from `FRONTEND_ORIGIN` call FastAPI from the browser. CORS is a browser rule, not authentication. This unauthenticated API is for local learning. Add authentication and authorization before exposing it publicly; otherwise anyone who can reach the API could change or delete notes.
 

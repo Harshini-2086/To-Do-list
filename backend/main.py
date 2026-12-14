@@ -64,7 +64,7 @@ class Note(BaseModel):
 
 def database() -> Client:
     url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    key = os.getenv("SUPABASE_SECRET_KEY")
     if not url or not key:
         raise HTTPException(status_code=503, detail="Supabase is not configured on the API server")
     return create_client(url, key)
@@ -77,7 +77,7 @@ def database_error(exc: Exception) -> HTTPException:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "database_configured": bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"))}
+    return {"status": "ok", "database_configured": bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SECRET_KEY"))}
 
 
 @app.get("/notes", response_model=list[Note])
