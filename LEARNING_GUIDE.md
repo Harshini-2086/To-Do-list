@@ -1,27 +1,26 @@
-# Case Notes: setup and deployment
+﻿# Case Notes: FastAPI, Supabase storage, and Vercel
 
-Case Notes is a Next.js and Supabase app. The hosted frontend uses Supabase email/password authentication and row level security so each signed-in user can access only their own notes.
+The website has no email sign-in. It creates a random workspace key in browser storage and sends that key to the FastAPI API. FastAPI stores a hash of the key with each note and chat message in Supabase. The OpenAI key lives only on FastAPI.
 
-## Supabase database
+Browser workspaces are convenient, but they are not accounts: anyone who obtains a workspace key can access that workspace, and clearing browser site data loses the key. Previous notes have no workspace key and remain in the database until intentionally assigned.
 
-For a new Supabase project, run `backend/schema.sql` once in the SQL Editor. For the existing To-Do-list project, run `backend/migrate_user_notes.sql` once instead. The migration keeps existing notes, including notes created by the earlier local API. Those older rows have no `user_id` and will not appear in a signed-in account until an owner is assigned.
+## Database
 
-In Authentication > Sign In / Providers, enable Email and Allow new users to sign up. Keep Confirm email enabled. In Authentication > URL Configuration, set Site URL to the deployed Vercel URL and allow that URL as a redirect. Add your local URL as a redirect if you want to test email confirmation locally.
+For this existing Supabase project, run `backend/migrate_browser_workspaces.sql` once in the SQL Editor. For a fresh project, use `backend/schema.sql` instead. The tables are accessed only with the backend's Supabase secret key. Do not put that key in frontend code or Git.
 
-## Run locally
+## Local setup
 
-From `frontend`, run `npm install` and copy `.env.example` to `.env.local`. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the project values from Supabase API Keys. Then run `npm run dev`. The browser will show a sign-in form. Confirm your account through the email link before signing in.
+Create `backend/.env` using `backend/.env.example`. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Add `OPENAI_API_KEY` when you have created a key in the OpenAI Platform. You can set `OPENAI_MODEL` to a model available to your API project. The default is `gpt-6-luna`.
 
-Only the publishable key belongs in `NEXT_PUBLIC_` variables. Never put the Supabase secret key in the frontend, Vercel frontend project, or Git.
+From `backend`, create a virtual environment and install `requirements.txt`, then run `uvicorn main:app --reload --port 8000`.
 
-## Deploy on Vercel
+Create `frontend/.env.local` with `NEXT_PUBLIC_API_URL=http://localhost:8000`. From `frontend`, run `npm install` and `npm run dev`. The frontend calls FastAPI directly.
 
-Import the GitHub repository into Vercel as a Next.js project, setting **Root Directory** to `frontend`. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Production and Preview. Deploy, then set the final production URL in Supabase Auth URL Configuration. The older Python backend is a local learning API and is not used by the hosted site.
+## Vercel
 
-Supabase's default email sender is intended for limited testing. Configure custom SMTP before inviting many users.
+Deploy the repository as two Vercel projects:
 
-## How notes stay private
+1. The existing Next.js project uses Root Directory `frontend`. Set `NEXT_PUBLIC_API_URL` to the FastAPI project's production URL and redeploy.
+2. Import the same repository again as a FastAPI project with Root Directory `backend`. Add `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`, and `FRONTEND_ORIGINS` as server environment variables. Set `FRONTEND_ORIGINS` to the frontend production origin. Do not prefix these secrets with `NEXT_PUBLIC_`.
 
-The browser signs in with Supabase Auth. `frontend/lib/api.js` uses the signed-in session to read and write `public.notes`. The `user_id` on each new note identifies its owner. The database policies allow SELECT, INSERT, UPDATE, and DELETE only when `auth.uid()` matches that ID. Anonymous visitors have no table privileges.
-
-The old `backend/main.py` uses a server secret for local learning and bypasses row level security. Do not deploy that API as a public service.
+The backend has `/health`, `/notes`, `/chat/messages`, and interactive docs at `/docs`. AI chat returns a clear configuration error until `OPENAI_API_KEY` is added. The public API can incur OpenAI usage charges, so set an OpenAI project budget and appropriate Vercel rate limits before sharing it widely.
