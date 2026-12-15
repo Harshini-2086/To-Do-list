@@ -3,7 +3,7 @@
 import hashlib
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
