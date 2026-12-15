@@ -131,9 +131,9 @@ function ChatPanel({ workspaceKey, messages, setMessages }) {
           <button className="text-button danger" type="button" onClick={clear} disabled={!messages.length || busy}>Clear</button>
         </div>
       </div>
-      <p className="muted">Talk through clues and organize your thinking. Chat history is saved for this browser workspace.</p>
+      <p className="muted">Ask about your saved case notes or work through new clues. Chat history stays in this browser workspace.</p>
       <div className="chat-messages" role="log" aria-live="polite" aria-label="Chat history">
-        {messages.length === 0 ? <p className="state-message">Start a conversation about your case notes.</p> : messages.map((item) => (
+        {messages.length === 0 ? <p className="state-message">Ask a question about your saved cases to begin.</p> : messages.map((item) => (
           <div className={`chat-message ${item.role}`} key={item.id}>
             <span>{item.role === 'user' ? 'You' : 'Assistant'}</span>
             <p>{item.content}</p>

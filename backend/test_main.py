@@ -73,3 +73,85 @@ def test_chat_validates_input_and_needs_server_key(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     assert client.post("/chat/messages", headers=HEADERS, json={"message": " "}).status_code == 422
     assert client.post("/chat/messages", headers=HEADERS, json={"message": "Hello"}).status_code == 503
+
+
+
+def test_chat_reads_only_current_workspace_notes(monkeypatch):
+    captured = {}
+    owner = main.workspace_id(WORKSPACE)
+
+    class Query:
+        def __init__(self, table):
+            self.table = table
+            self.row = None
+            self.workspace = None
+
+        def select(self, _columns):
+            return self
+
+        def eq(self, column, value):
+            if column == "workspace_id":
+                self.workspace = value
+                captured.setdefault("workspace_filters", []).append((self.table, value))
+            return self
+
+        def order(self, _column, desc=False):
+            return self
+
+        def limit(self, _count):
+            return self
+
+        def insert(self, row):
+            self.row = row
+            return self
+
+        def execute(self):
+            assert self.workspace == owner or self.row is not None
+            if self.row is not None:
+                data = [{
+                    "id": str(uuid4()),
+                    "role": self.row["role"],
+                    "content": self.row["content"],
+                    "created_at": "2026-12-15T00:00:00Z",
+                }]
+            elif self.table == "notes":
+                data = [{
+                    "id": NOTE_ID,
+                    "title": "The missing letter",
+                    "description": "Found at the station",
+                    "status": "investigating",
+                }]
+            else:
+                data = []
+            return type("Result", (), {"data": data})()
+
+    class Database:
+        def table(self, name):
+            return Query(name)
+
+    class FakeResponses:
+        def create(self, **kwargs):
+            captured["request"] = kwargs
+            return type("Response", (), {"output_text": "The letter was found at the station."})()
+
+    class FakeOpenAI:
+        def __init__(self, **_kwargs):
+            self.responses = FakeResponses()
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setattr(main, "database", Database)
+    monkeypatch.setattr(main, "OpenAI", FakeOpenAI)
+
+    response = client.post(
+        "/chat/messages", headers=HEADERS,
+        json={"message": "Where was the letter found?"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["assistant"]["content"] == "The letter was found at the station."
+    assert ("notes", owner) in captured["workspace_filters"]
+    assert ("chat_messages", owner) in captured["workspace_filters"]
+    context = captured["request"]["input"]
+    assert "The missing letter" in context[0]["content"]
+    assert "Found at the station" in context[0]["content"]
+    assert context[-1]["content"] == "Where was the letter found?"
