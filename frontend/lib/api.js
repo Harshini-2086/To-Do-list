@@ -12,7 +12,7 @@ async function request(path, workspaceKey, options = {}) {
       },
     });
   } catch {
-    throw new Error('Could not reach the FastAPI server.');
+    throw new Error('Could not connect to the case service. Check your connection and try again.');
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
