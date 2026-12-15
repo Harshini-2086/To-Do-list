@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --space-indigo: #22223b;
   --dusty-grape: #4a4e69;
   --lilac-ash: #9a8c98;
@@ -393,43 +393,106 @@ footer {
     padding: 22px;
   }
 }
-.account-tools {
+
+.workspace-label {
+  color: var(--almond-silk);
+  font-size: .78rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.workspace-notice {
+  color: var(--almond-silk);
+  font-size: .85rem;
+  margin: 0 0 28px;
+}
+
+.chat-panel {
+  margin: 34px 0 54px;
+}
+
+.chat-heading,
+.chat-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: var(--almond-silk);
-  font-size: .82rem;
-  overflow-wrap: anywhere;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.account-tools button,
-.auth-switch {
-  background: transparent;
+.chat-heading h2 {
+  margin-bottom: 0;
+}
+
+.chat-actions .text-button {
   color: var(--parchment);
+}
+
+.chat-actions .danger {
+  color: #f2b1ad;
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 180px;
+  max-height: 480px;
+  overflow-y: auto;
+  padding: 22px;
+  margin: 24px 0;
   border: 1px solid var(--lilac-ash);
-  border-radius: 3px;
-  padding: 8px 12px;
+  background: rgba(0, 0, 0, .12);
 }
 
-.auth-panel {
-  max-width: 460px;
-  margin: 56px auto 90px;
+.chat-message {
+  max-width: 85%;
+  padding: 12px 16px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
-.auth-switch {
-  margin-top: 22px;
-  width: 100%;
+.chat-message.user {
+  align-self: flex-end;
+  background: var(--almond-silk);
+  color: var(--space-indigo);
 }
 
-.auth-error,
-.auth-message {
-  padding: 12px;
-  margin: 16px 0 0;
-  border-left: 3px solid var(--almond-silk);
-  background: rgba(0, 0, 0, .15);
-  font-size: .88rem;
+.chat-message.assistant {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, .13);
+  color: var(--parchment);
 }
 
-@media (max-width: 850px) {
-  .account-tools { width: 100%; justify-content: space-between; }
+.chat-message span {
+  display: block;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-bottom: 7px;
+}
+
+.chat-message p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.chat-thinking {
+  color: var(--almond-silk);
+  font-size: .85rem;
+}
+
+.chat-form textarea {
+  margin-bottom: 16px;
+}
+
+.chat-form button {
+  width: auto;
+}
+
+@media (max-width: 600px) {
+  .chat-heading { align-items: flex-start; flex-direction: column; }
+  .chat-message { max-width: 100%; }
+  .chat-messages { padding: 12px; }
 }

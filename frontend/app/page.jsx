@@ -1,67 +1,10 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { getSupabase } from '../lib/supabase';
 
 const statuses = ['new', 'investigating', 'solved'];
-
-function AuthForm() {
-  const [mode, setMode] = useState('signIn');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-
-  async function submit(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    setMessage('');
-    try {
-      const auth = getSupabase().auth;
-      const response = mode === 'signUp'
-        ? await auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
-        : await auth.signInWithPassword({ email, password });
-      if (response.error) throw response.error;
-      if (mode === 'signUp' && !response.data.session) {
-        setMessage('Check your email for the confirmation link, then sign in.');
-        setMode('signIn');
-      }
-    } catch (err) {
-      setError(err.message || 'Could not sign in. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function switchMode() {
-    setMode(mode === 'signIn' ? 'signUp' : 'signIn');
-    setError('');
-    setMessage('');
-  }
-
-  return (
-    <section className="panel auth-panel" aria-labelledby="auth-heading">
-      <div className="eyebrow">YOUR PRIVATE ARCHIVE</div>
-      <h2 id="auth-heading">{mode === 'signIn' ? 'Sign in' : 'Create an account'}</h2>
-      <p className="muted">Your notes are visible only to your account.</p>
-      {error && <p className="auth-error" role="alert">{error}</p>}
-      {message && <p className="auth-message" role="status">{message}</p>}
-      <form onSubmit={submit}>
-        <label htmlFor="email">Email</label>
-        <input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-        <label htmlFor="password">Password</label>
-        <input id="password" type="password" minLength={6} autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'} required value={password} onChange={(event) => setPassword(event.target.value)} />
-        <div className="form-actions"><button type="submit" disabled={busy}>{busy ? 'Please wait...' : mode === 'signIn' ? 'Sign in' : 'Create account'}</button></div>
-      </form>
-      <button type="button" className="auth-switch" onClick={switchMode} disabled={busy}>
-        {mode === 'signIn' ? 'New here? Create an account' : 'Already have an account? Sign in'}
-      </button>
-    </section>
-  );
-}
+const storageKey = 'case-notes-workspace-v1';
 
 function NoteForm({ editing, busy, onSave, onCancel }) {
   const [title, setTitle] = useState('');
@@ -133,10 +76,85 @@ function NoteCard({ note, busy, onEdit, onDelete }) {
   );
 }
 
+function ChatPanel({ workspaceKey, messages, setMessages }) {
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function send(event) {
+    event.preventDefault();
+    const message = draft.trim();
+    if (!message || !workspaceKey || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const reply = await api.sendMessage(workspaceKey, message);
+      setMessages((current) => [...current, reply.user, reply.assistant]);
+      setDraft('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clear() {
+    if (!window.confirm('Delete this workspace\'s chat history? This cannot be undone.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.clearMessages(workspaceKey);
+      setMessages([]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function download() {
+    const blob = new Blob([JSON.stringify(messages, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'case-notes-chat.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <section className="panel chat-panel" aria-labelledby="chat-heading">
+      <div className="chat-heading">
+        <div><div className="eyebrow">THE CONSULTANT</div><h2 id="chat-heading">Ask the assistant</h2></div>
+        <div className="chat-actions">
+          <button className="text-button" type="button" onClick={download} disabled={!messages.length}>Export</button>
+          <button className="text-button danger" type="button" onClick={clear} disabled={!messages.length || busy}>Clear</button>
+        </div>
+      </div>
+      <p className="muted">Talk through clues and organize your thinking. Chat history is saved for this browser workspace.</p>
+      <div className="chat-messages" role="log" aria-live="polite" aria-label="Chat history">
+        {messages.length === 0 ? <p className="state-message">No messages yet. Ask about a case to begin.</p> : messages.map((item) => (
+          <div className={`chat-message ${item.role}`} key={item.id}>
+            <span>{item.role === 'user' ? 'You' : 'Assistant'}</span>
+            <p>{item.content}</p>
+          </div>
+        ))}
+        {busy && <p className="chat-thinking" role="status">Assistant is thinking...</p>}
+      </div>
+      {error && <p className="api-error" role="alert">{error}</p>}
+      <form onSubmit={send} className="chat-form">
+        <label htmlFor="chat-draft">Your message</label>
+        <textarea id="chat-draft" rows={3} maxLength={2000} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Help me organize these clues..." />
+        <button type="submit" disabled={!draft.trim() || busy || !workspaceKey}>{busy ? 'Sending...' : 'Send message'}</button>
+      </form>
+    </section>
+  );
+}
+
 export default function Home() {
-  const [session, setSession] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [workspaceKey, setWorkspaceKey] = useState('');
   const [notes, setNotes] = useState([]);
+  const [messages, setMessages] = useState([]);
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -144,49 +162,36 @@ export default function Home() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    let active = true;
-    let subscription;
-    try {
-      const supabase = getSupabase();
-      subscription = supabase.auth.onAuthStateChange((_event, nextSession) => {
-        if (active) setSession(nextSession);
-      }).data.subscription;
-      supabase.auth.getSession().then(({ data, error: sessionError }) => {
-        if (!active) return;
-        if (sessionError) setError(sessionError.message);
-        setSession(data.session);
-        setAuthLoading(false);
-      }).catch((err) => {
-        if (active) { setError(err.message); setAuthLoading(false); }
-      });
-    } catch (err) {
-      setError(err.message);
-      setAuthLoading(false);
+    let key = localStorage.getItem(storageKey);
+    if (!key) {
+      key = crypto.randomUUID();
+      localStorage.setItem(storageKey, key);
     }
-    return () => { active = false; subscription?.unsubscribe(); };
+    setWorkspaceKey(key);
   }, []);
 
-  const userId = session?.user.id;
   useEffect(() => {
-    if (!userId) { setNotes([]); setEditing(null); setLoading(false); return; }
+    if (!workspaceKey) return;
     let active = true;
-    setLoading(true);
-    api.listNotes().then((data) => { if (active) { setNotes(data); setError(''); } })
+    Promise.all([api.listNotes(workspaceKey), api.listMessages(workspaceKey)])
+      .then(([loadedNotes, loadedMessages]) => {
+        if (active) { setNotes(loadedNotes); setMessages(loadedMessages); setError(''); }
+      })
       .catch((err) => { if (active) setError(err.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId]);
+  }, [workspaceKey]);
 
   async function saveNote(input) {
     setBusy(true);
     setError('');
     try {
       if (editing) {
-        const updated = await api.updateNote(editing.id, input);
+        const updated = await api.updateNote(workspaceKey, editing.id, input);
         setNotes((current) => current.map((note) => note.id === updated.id ? updated : note));
         setEditing(null);
       } else {
-        const created = await api.createNote(input, userId);
+        const created = await api.createNote(workspaceKey, input);
         setNotes((current) => [created, ...current]);
       }
       return true;
@@ -203,7 +208,7 @@ export default function Home() {
     setBusy(true);
     setError('');
     try {
-      await api.deleteNote(note.id);
+      await api.deleteNote(workspaceKey, note.id);
       setNotes((current) => current.filter((item) => item.id !== note.id));
       if (editing?.id === note.id) setEditing(null);
     } catch (err) {
@@ -213,33 +218,23 @@ export default function Home() {
     }
   }
 
-  async function signOut() {
-    const { error: signOutError } = await getSupabase().auth.signOut();
-    if (signOutError) setError(signOutError.message);
-  }
-
   const visibleNotes = notes.filter((note) => filter === 'all' || note.status === filter);
 
   return (
     <main className="shell">
       <header className="site-header">
         <div><div className="eyebrow">THE DETECTIVE'S DESK</div><h1>Case Notes<span className="title-mark">✦</span></h1><p>Every clue deserves a place.</p></div>
-        {userId && <div className="account-tools"><span>{session.user.email}</span><button type="button" onClick={signOut}>Sign out</button></div>}
-        {userId && <div className="stats" aria-label="Case counts">
+        <div className="workspace-label">This browser's workspace</div>
+        <div className="stats" aria-label="Case counts">
           <div><strong>{notes.length}</strong><span>Total cases</span></div>
           <div><strong>{notes.filter((note) => note.status === 'investigating').length}</strong><span>Investigating</span></div>
           <div><strong>{notes.filter((note) => note.status === 'solved').length}</strong><span>Solved</span></div>
-        </div>}
+        </div>
       </header>
-
-      {authLoading ? <p className="state-message" role="status">Loading account...</p> : !userId ? (
+      <p className="workspace-notice">Notes and chat are tied to this browser. Clearing its site data removes access to this workspace.</p>
+      {error && <div className="api-error" role="alert">{error}</div>}
+      {loading ? <p className="state-message" role="status">Loading workspace...</p> : (
         <>
-          {error && <div className="api-error" role="alert">{error}</div>}
-          <AuthForm />
-        </>
-      ) : (
-        <>
-          {error && <div className="api-error" role="alert">{error}</div>}
           <div className="workspace">
             <NoteForm editing={editing} busy={busy} onSave={saveNote} onCancel={() => setEditing(null)} />
             <section className="notes-panel" aria-labelledby="notes-heading">
@@ -247,12 +242,13 @@ export default function Home() {
               <div className="filters" aria-label="Filter by status">
                 {['all', ...statuses].map((item) => <button key={item} type="button" className={filter === item ? 'active' : ''} onClick={() => setFilter(item)} aria-pressed={filter === item}>{item}</button>)}
               </div>
-              {loading ? <p className="state-message" role="status">Loading case files...</p> : visibleNotes.length === 0 ? <p className="state-message">{notes.length === 0 ? 'No cases yet. Open your first case using the form.' : 'No cases match this filter.'}</p> : <div className="note-grid">{visibleNotes.map((note) => <NoteCard key={note.id} note={note} busy={busy} onEdit={setEditing} onDelete={deleteNote} />)}</div>}
+              {visibleNotes.length === 0 ? <p className="state-message">{notes.length === 0 ? 'No cases yet. Open your first case using the form.' : 'No cases match this filter.'}</p> : <div className="note-grid">{visibleNotes.map((note) => <NoteCard key={note.id} note={note} busy={busy} onEdit={setEditing} onDelete={deleteNote} />)}</div>}
             </section>
           </div>
+          <ChatPanel workspaceKey={workspaceKey} messages={messages} setMessages={setMessages} />
         </>
       )}
-      <footer>CASE NOTES · YOUR PRIVATE ARCHIVE</footer>
+      <footer>CASE NOTES · YOUR BROWSER WORKSPACE</footer>
     </main>
   );
 }
