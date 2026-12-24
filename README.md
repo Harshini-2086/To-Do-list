@@ -2,7 +2,7 @@
 
 A detective-themed to-do list with an AI assistant that can read your notes. Each task is a "case" that moves from new to investigating to solved. This is a passion project I built to learn full-stack development with FastAPI, Next.js and Supabase.
 
-**Live demo:** [to-do-list-harshy3.vercel.app](https://to-do-list-harshy3.vercel.app)
+**Live demo:** [to-do-list-nine-gamma-31.vercel.app](https://to-do-list-nine-gamma-31.vercel.app)
 
 ## Features
 
